@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vocabulary Quiz: 30 Questions (Testing Mode + Teacher Unlock + Auto‑Save + CSV)</title>
+  <style>
+    :root {
+      --bg: #0f172a;      /* slate-900 */
+      --card: #111827;    /* gray-900 */
+      --fg: #e5e7eb;      /* gray-200 */
+      --muted: #9ca3af;   /* gray-400 */
+      --accent: #60a5fa;  /* blue-400 */
+      --good: #34d399;    /* emerald-400 */
+      --bad: #f87171;     /* red-400 */
+      --warn: #fde68a;    /* amber-300 */
+    }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji"; background: var(--bg); color: var(--fg); margin:0; padding:0; }
+    header { padding: 1.5rem 1rem; background: linear-gradient(90deg, #0ea5e9, #6366f1); }
+    header h1 { margin: 0; font-size: 1.6rem; }
+    header p { margin: 0.25rem 0 0; color: #eef2ff; }
+    main { max-width: 980px; margin: 1rem auto 3rem; padding: 0 1rem; }
+    .card { background: var(--card); border: 1px solid #1f2937; border-radius: 12px; padding: 1rem; margin: 1rem 0; }
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    .wordlist { display: flex; flex-wrap: wrap; gap: .5rem .75rem; font-size: .95rem; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .75rem; }
+    label { display: block; margin-bottom: .25rem; font-weight: 600; color: var(--muted); }
+    .q { border: 1px solid #1f2937; border-radius: 10px; padding: .75rem; background: #0b1220; }
+    .q.correct { outline: 2px solid var(--good); }
+    .q.incorrect { outline: 2px solid var(--bad); }
+    select, input[type="text"], .mc { width: 100%; padding: .5rem .6rem; background: #0b1220; color: var(--fg); border: 1px solid #1f2937; border-radius: 8px; }
+    .mc option { background: #0b1220; color: var(--fg); }
+    .row { display:flex; gap:.5rem; align-items:center; }
+    .num { font-weight: 700; color: var(--accent); width: 2.2rem; text-align: right; }
+    .actions { display:flex; gap:.5rem; flex-wrap: wrap; align-items: center; }
+    button { background: var(--accent); color: #071026; border: none; padding: .6rem .9rem; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .score { font-weight: 800; margin-left: .5rem; }
+    .locked-note { color: var(--warn); font-size: .9rem; margin-left:.5rem; display:none; }
+    .hint { color: #64748b; font-size:.85rem; margin-top:.25rem; }
+    .idgrid { display:grid; grid-template-columns: 1fr 1fr; gap:.75rem; }
+    .small { font-size:.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Vocabulary Quiz • 30 Questions • Testing Mode</h1>
+    <p>Words: billow, bleak, concession, deft, feasible, gaudy, gaunt, inundate, oblique, obsolete, roil, strenuous, systematic, temperate, tendril</p>
+  </header>
+  <main>
+    <section class="card">
+      <h2>Student Information</h2>
+      <div class="idgrid">
+        <div>
+          <label for="studentName">Name</label>
+          <input id="studentName" type="text" placeholder="First Last" autocomplete="name" />
+        </div>
+        <div>
+          <label for="classPeriod">Class Period</label>
+          <input id="classPeriod" type="text" placeholder="e.g., 2 or 4B" />
+        </div>
+      </div>
+      <p class="small">(Name and class period are saved locally on this device only.)</p>
+    </section>
+
+    <section class="card">
+      <div class="actions">
+        <button id="gradeBtn">Grade Quiz</button>
+        <button id="exportBtn" title="Teacher-only CSV export">Export CSV</button>
+        <span class="score" id="score"></span>
+        <span class="locked-note" id="lockedNote">Responses are now locked.</span>
+      </div>
+      <div class="hint" id="teacherHint" style="display:none">Teacher: Press <strong>Shift+U</strong> to unlock (PIN required). Press <strong>Shift+C</strong> to clear saved data (PIN required). Press <strong>Shift+E</strong> to export CSV (PIN required).</div>
+    </section>
+
+    <section class="card">
+      <h2>Section I — Matching (15 questions)</h2>
+      <p class="wordlist"><strong>Match each word to its definition.</strong> Select the correct word for each definition.</p>
+      <div class="grid" id="matching"></div>
+    </section>
+
+    <section class="card">
+      <h2>Section II — Multiple Choice (10 questions)</h2>
+      <div class="grid" id="mc"></div>
+    </section>
+
+    <section class="card">
+      <h2>Section III — Sentence Completion (5 questions)</h2>
+      <div class="grid" id="fill"></div>
+    </section>
+  </main>
+
+  <script>
+    // ===== Config (Teacher) =====
+    const TEACHER_PIN = '2468'; // <-- Change this to your own PIN
+    const STORAGE_KEY = 'vocab_quiz_testing_mode_v2_csv';
+
+    // ===== Data =====
+    const MATCHING = [
+      { n:1,  def:'Very thin, bony, or emaciated in appearance', ans:'gaunt' },
+      { n:2,  def:'To overwhelm or flood with things or people', ans:'inundate' },
+      { n:3,  def:'Showing skill and cleverness; quick and accurate in movement', ans:'deft' },
+      { n:4,  def:'Mild, moderate, or self‑restrained', ans:'temperate' },
+      { n:5,  def:'To disturb or agitate; to make muddy or unsettled', ans:'roil' },
+      { n:6,  def:'A gesture or act of yielding or giving in', ans:'concession' },
+      { n:7,  def:'Too showy, flashy, or overly decorated', ans:'gaudy' },
+      { n:8,  def:'Practical or possible to accomplish', ans:'feasible' },
+      { n:9,  def:'To swell or rise in waves', ans:'billow' },
+      { n:10, def:'Not straight; slanted or indirect', ans:'oblique' },
+      { n:11, def:'Looking hopeless, cold, empty, or depressing', ans:'bleak' },
+      { n:12, def:'No longer in use; outdated', ans:'obsolete' },
+      { n:13, def:'Done with careful planning and method', ans:'systematic' },
+      { n:14, def:'Hard or requiring great effort', ans:'strenuous' },
+      { n:15, def:'A thin, curling or twisting part of a plant', ans:'tendril' },
+    ];
+
+    const MC = [
+      { n:16, q:'After the storm, smoke began to ___ upward from the ruined barn.', options:['obsolete','billow','oblique','gaunt'], ans:'billow' },
+      { n:17, q:'The hikers became ___ after days without enough food or water.', options:['gaunt','temperate','deft','feasible'], ans:'gaunt' },
+      { n:18, q:'The teacher made a small ___ by giving the class five extra minutes to finish.', options:['concession','tendril','roil','billow'], ans:'concession' },
+      { n:19, q:'The plan seemed too risky, so the team questioned whether it was ___.', options:['systematic','feasible','gaudy','bleak'], ans:'feasible' },
+      { n:20, q:'The loud, clashing colors made the outfit look ___.', options:['oblique','temperate','gaudy','strenuous'], ans:'gaudy' },
+      { n:21, q:"The politician’s response was intentionally ___, avoiding the main issue.", options:['oblique','billow','systematic','feasible'], ans:'oblique' },
+      { n:22, q:'With calls coming in every minute, the office began to feel ___.', options:['inundated','temperate','gaunt','deft'], ans:'inundated' },
+      { n:23, q:'Because the machine was decades old, the parts were completely ___.', options:['strenuous','obsolete','roil','concession'], ans:'obsolete' },
+      { n:24, q:"The rescue effort was ___ and required everyone’s full strength.", options:['systematic','gaudy','oblique','strenuous'], ans:'strenuous' },
+      { n:25, q:'The gardener trimmed the thin ___ creeping along the fence.', options:['concession','tendril','billow','feasible'], ans:'tendril' },
+    ];
+
+    const FILL = [
+      { n:26, q:'Her ___ hands tied the knots quickly and flawlessly.', ans:'deft' },
+      { n:27, q:'The coach created a ___ plan for improving the team’s performance.', ans:'systematic' },
+      { n:28, q:'The view from the mountaintop was beautiful but felt strangely ____, with no signs of life below.', ans:'bleak' },
+      { n:29, q:'The chef tried to remain ___ in his reactions, never getting too emotional.', ans:'temperate' },
+      { n:30, q:'The crowd began to ___ in anger as the debate heated up.', ans:'roil' },
+    ];
+
+    // ===== Build UI =====
+    function createMatching() {
+      const host = document.getElementById('matching');
+      const wordOptions = ['','billow','bleak','concession','deft','feasible','gaudy','gaunt','inundate','oblique','obsolete','roil','strenuous','systematic','temperate','tendril'];
+      MATCHING.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'q';
+        div.dataset.n = item.n;
+        div.innerHTML = `
+          <div class="row">
+            <div class="num">${item.n}.</div>
+            <div style="flex:1">
+              <label for="m_${item.n}">${item.def}</label>
+              <select id="m_${item.n}" class="mc" data-ans="${item.ans}">
+                ${wordOptions.map(w=>`<option value="${w}">${w || '— select word —'}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        `;
+        host.appendChild(div);
+      });
+    }
+
+    function createMC() {
+      const host = document.getElementById('mc');
+      MC.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'q';
+        div.dataset.n = item.n;
+        const options = item.options.map(o => `<label class="row" style="gap:.5rem"><input type="radio" name="mc_${item.n}" value="${o}" /> <span>${o}</span></label>`).join('');
+        div.innerHTML = `
+          <div class="row">
+            <div class="num">${item.n}.</div>
+            <div style="flex:1">
+              <div style="margin-bottom:.25rem; font-weight:600; color:var(--muted)">${item.q}</div>
+              <div>${options}</div>
+            </div>
+          </div>
+        `;
+        div.dataset.ans = item.ans;
+        host.appendChild(div);
+      });
+    }
+
+    function createFill() {
+      const host = document.getElementById('fill');
+      FILL.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'q';
+        div.dataset.n = item.n;
+        div.dataset.ans = item.ans;
+        div.innerHTML = `
+          <div class="row">
+            <div class="num">${item.n}.</div>
+            <div style="flex:1">
+              <label for="f_${item.n}">${item.q}</label>
+              <input id="f_${item.n}" type="text" placeholder="Type the best word" />
+            </div>
+          </div>
+        `;
+        host.appendChild(div);
+      });
+    }
+
+    // ===== Persistence =====
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return {};
+        return JSON.parse(raw) || {};
+      } catch(e) { return {}; }
+    }
+
+    function saveState(state) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+    }
+
+    function collectStateFromDOM() {
+      const state = loadState();
+      state.answers = state.answers || {};
+      state.meta = state.meta || {};
+
+      // Student meta
+      state.meta.studentName = document.getElementById('studentName').value || '';
+      state.meta.classPeriod = document.getElementById('classPeriod').value || '';
+
+      // Matching
+      document.querySelectorAll('#matching select').forEach(sel => {
+        state.answers[sel.id] = sel.value;
+      });
+
+      // MC
+      const mcGroups = new Set();
+      document.querySelectorAll('#mc input[type=radio]').forEach(r => mcGroups.add(r.name));
+      mcGroups.forEach(name => {
+        const checked = document.querySelector(`input[name="${name}"]:checked`);
+        state.answers[name] = checked ? checked.value : '';
+      });
+
+      // Fill
+      document.querySelectorAll('#fill input[type=text]').forEach(inp => {
+        state.answers[inp.id] = inp.value;
+      });
+
+      // Lock & score
+      state.locked = !!document.querySelector('select:disabled, input[type=radio]:disabled, input[type=text]:disabled');
+      state.scoreText = document.getElementById('score').textContent || '';
+      saveState(state);
+      return state;
+    }
+
+    function applyStateToDOM(state) {
+      if (!state) return;
+      const ans = (state.answers || {});
+
+      // Student meta
+      if (state.meta) {
+        if (typeof state.meta.studentName === 'string') document.getElementById('studentName').value = state.meta.studentName;
+        if (typeof state.meta.classPeriod === 'string') document.getElementById('classPeriod').value = state.meta.classPeriod;
+      }
+
+      // Matching
+      document.querySelectorAll('#matching select').forEach(sel => {
+        if (ans.hasOwnProperty(sel.id)) sel.value = ans[sel.id];
+      });
+
+      // MC
+      const mcMap = Object.keys(ans).filter(k => k.startsWith('mc_'));
+      mcMap.forEach(name => {
+        const value = ans[name];
+        if (!value) return;
+        const radio = document.querySelector(`input[name="${name}"][value="${value}"]`);
+        if (radio) radio.checked = true;
+      });
+
+      // Fill
+      document.querySelectorAll('#fill input[type=text]').forEach(inp => {
+        if (ans.hasOwnProperty(inp.id)) inp.value = ans[inp.id];
+      });
+
+      // Score text & locked
+      if (state.scoreText) document.getElementById('score').textContent = state.scoreText;
+      if (state.locked) setLockedState(true);
+    }
+
+    // ===== Helpers =====
+    function normalize(s) { return (s || '').toString().trim().toLowerCase(); }
+
+    function setLockedState(locked) {
+      const inputs = document.querySelectorAll('select, input[type=radio], input[type=text]');
+      inputs.forEach(el => { el.disabled = locked; });
+      document.getElementById('lockedNote').style.display = locked ? 'inline' : 'none';
+      document.getElementById('gradeBtn').disabled = locked;
+      // Teacher hint only visible when locked (to remind instructor)
+      document.getElementById('teacherHint').style.display = locked ? 'block' : 'none';
+      collectStateFromDOM();
+    }
+
+    function computeResults() {
+      let total = 30, correct = 0;
+      const byQ = {};
+
+      // Matching 1-15
+      MATCHING.forEach(item => {
+        const sel = document.getElementById(`m_${item.n}`);
+        const val = sel ? sel.value : '';
+        const isCorrect = normalize(val) === normalize(item.ans);
+        byQ[item.n] = { response: val, correct: isCorrect };
+        if (isCorrect) correct++;
+      });
+
+      // MC 16-25
+      MC.forEach(item => {
+        const chosen = document.querySelector(`input[name="mc_${item.n}"]:checked`);
+        const val = chosen ? chosen.value : '';
+        const isCorrect = normalize(val) === normalize(item.ans);
+        byQ[item.n] = { response: val, correct: isCorrect };
+        if (isCorrect) correct++;
+      });
+
+      // Fill 26-30
+      FILL.forEach(item => {
+        const input = document.getElementById(`f_${item.n}`);
+        const val = input ? input.value : '';
+        const isCorrect = normalize(val) === normalize(item.ans);
+        byQ[item.n] = { response: val, correct: isCorrect };
+        if (isCorrect) correct++;
+      });
+
+      return { total, correct, byQ };
+    }
+
+    function grade() {
+      document.querySelectorAll('.q').forEach(e => e.classList.remove('correct','incorrect'));
+      const results = computeResults();
+
+      // Visual feedback
+      Object.keys(results.byQ).forEach(k => {
+        const n = parseInt(k, 10);
+        const selector = n <= 15 ? '#matching .q' : (n <= 25 ? '#mc .q' : '#fill .q');
+        const block = Array.from(document.querySelectorAll(selector)).find(div => div.dataset.n == n);
+        if (block) block.classList.add(results.byQ[k].correct ? 'correct' : 'incorrect');
+      });
+
+      const pct = Math.round((results.correct / results.total) * 100);
+      document.getElementById('score').textContent = `Score: ${results.correct}/${results.total} (${pct}%)`;
+
+      // Lock and save
+      setLockedState(true);
+      collectStateFromDOM();
+    }
+
+    // ===== Teacher-only actions (PIN) =====
+    function promptForPIN(actionLabel='unlock') {
+      const pin = prompt(`Enter teacher PIN to ${actionLabel}:`);
+      return pin !== null && pin === TEACHER_PIN;
+    }
+
+    function teacherUnlock() {
+      if (!promptForPIN('unlock responses')) return;
+      setLockedState(false);
+      document.getElementById('lockedNote').textContent = 'Responses are unlocked for editing.';
+      document.getElementById('lockedNote').style.display = 'inline';
+    }
+
+    function teacherClear() {
+      if (!promptForPIN('clear saved data')) return;
+      try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+      document.getElementById('score').textContent = '';
+      document.getElementById('studentName').value = '';
+      document.getElementById('classPeriod').value = '';
+      document.querySelectorAll('#matching select').forEach(s => s.selectedIndex = 0);
+      document.querySelectorAll('#mc input[type=radio]').forEach(r => r.checked = false);
+      document.querySelectorAll('#fill input[type=text]').forEach(i => i.value = '');
+      document.querySelectorAll('.q').forEach(e => e.classList.remove('correct','incorrect'));
+      setLockedState(false);
+      document.getElementById('lockedNote').style.display = 'none';
+      collectStateFromDOM();
+      alert('Saved data cleared.');
+    }
+
+    function teacherExportCSV() {
+      if (!promptForPIN('export CSV')) return;
+      // Ensure latest state captured
+      const results = computeResults();
+      const state = collectStateFromDOM();
+      const name = (state.meta && state.meta.studentName) ? state.meta.studentName : '';
+      const period = (state.meta && state.meta.classPeriod) ? state.meta.classPeriod : '';
+      const now = new Date();
+      const iso = now.toISOString();
+      const pct = results.total ? Math.round((results.correct/results.total)*100) : 0;
+
+      // Build header and row
+      const headers = [
+        'StudentName','ClassPeriod','Timestamp','TotalCorrect','TotalQuestions','Percent'
+      ];
+      for (let i=1;i<=30;i++) { headers.push(`Q${i}_Response`); headers.push(`Q${i}_Correct`); }
+
+      const row = [
+        name.replace(/\s+/g,' ').trim(),
+        period.trim(),
+        iso,
+        results.correct,
+        results.total,
+        pct
+      ];
+      for (let i=1;i<=30;i++) {
+        const entry = results.byQ[i] || {response:'', correct:false};
+        // Escape responses that may contain commas/quotes
+        const resp = (entry.response || '').toString();
+        const safe = '"' + resp.replace(/"/g,'""') + '"';
+        row.push(safe);
+        row.push(entry.correct ? 'TRUE' : 'FALSE');
+      }
+
+      const csv = headers.join(',') + '\n' + row.join(',');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const base = name ? name.replace(/[^a-z0-9]+/gi,'_').replace(/^_|_$/g,'') : 'student';
+      link.href = URL.createObjectURL(blob);
+      link.download = `vocab_quiz_${base}_${iso.substring(0,19).replace(/[:T]/g,'-')}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // ===== Init =====
+    function init() {
+      createMatching();
+      createMC();
+      createFill();
+
+      // Restore saved state
+      applyStateToDOM(loadState());
+
+      // Auto-save on change (including student info)
+      document.addEventListener('change', () => collectStateFromDOM());
+      document.addEventListener('input', () => collectStateFromDOM());
+
+      document.getElementById('gradeBtn').addEventListener('click', grade);
+      document.getElementById('exportBtn').addEventListener('click', teacherExportCSV);
+
+      // Keyboard shortcuts (teacher)
+      document.addEventListener('keydown', (e) => {
+        if (e.shiftKey && (e.key === 'U' || e.key === 'u')) { e.preventDefault(); teacherUnlock(); }
+        if (e.shiftKey && (e.key === 'C' || e.key === 'c')) { e.preventDefault(); teacherClear(); }
+        if (e.shiftKey && (e.key === 'E' || e.key === 'e')) { e.preventDefault(); teacherExportCSV(); }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
